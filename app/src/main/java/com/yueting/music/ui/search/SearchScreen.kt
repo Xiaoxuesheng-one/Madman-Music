@@ -74,6 +74,8 @@ fun SearchScreen(
     val allSongs by vm.allSongs.collectAsStateWithLifecycle()
     val localOnly by vm.localOnly.collectAsStateWithLifecycle()
     val favoriteIds by vm.favoriteIds.collectAsStateWithLifecycle()
+    val related by vm.related.collectAsStateWithLifecycle()
+    val favoriteGenres by vm.favoriteGenres.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
     /** (type, name) of the artist/album drill-down page, null = not drilling */
@@ -214,6 +216,8 @@ fun SearchScreen(
                 onHistoryDelete = { vm.deleteHistoryOne(it) },
                 localOnly = localOnly,
                 onLocalOnlyChange = { vm.setLocalOnly(it) },
+                genres = favoriteGenres,
+                onGenreClick = { vm.submit(it) },
                 onHotClick = { vm.submit(it) },
             )
         } else {
@@ -240,6 +244,19 @@ fun SearchScreen(
                             favoriteIds = favoriteIds,
                             onToggleFavorite = { vm.toggleFavorite(it) },
                         )
+                        if (related.isNotEmpty()) {
+                            SectionHeader("猜你喜欢")
+                            SongList(
+                                songs = related,
+                                downloadedIds = downloadedIds,
+                                onPlay = { song, index ->
+                                    PlaybackStarter.play(context, related, index)
+                                },
+                                showFavorite = true,
+                                favoriteIds = favoriteIds,
+                                onToggleFavorite = { vm.toggleFavorite(it) },
+                            )
+                        }
                     }
                 }
                 1 -> NameList(
@@ -271,6 +288,8 @@ private fun SearchHome(
     onHistoryDelete: (String) -> Unit,
     localOnly: Boolean,
     onLocalOnlyChange: (Boolean) -> Unit,
+    genres: List<String>,
+    onGenreClick: (String) -> Unit,
     onHotClick: (String) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxWidth()) {
@@ -330,6 +349,21 @@ private fun SearchHome(
                     )
                 }
                 Switch(checked = localOnly, onCheckedChange = onLocalOnlyChange)
+            }
+        }
+        if (genres.isNotEmpty()) {
+            item { SectionHeader("根据收藏") }
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    genres.forEach { g ->
+                        SearchChip(text = g, onClick = { onGenreClick(g) })
+                    }
+                }
             }
         }
         item { SectionHeader("热门搜索") }

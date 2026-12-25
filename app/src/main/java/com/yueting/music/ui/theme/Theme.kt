@@ -7,36 +7,46 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-/** NetEase-cloud style brand red. */
-val BrandRed = Color(0xFFEC413D)
-val BrandRedDark = Color(0xFF9C1F1C)
-val BrandContainer = Color(0xFFFDE7E6)
-val PageBackground = Color(0xFFF7F7F7)
+/**
+ * 「悦听音乐」独立品牌视觉语言：
+ * 极光青（Aurora Teal）为主色、琥珀（Amber）为点缀色，
+ * 配合波形母题与青黑播放页，区别于市面红色系音乐产品。
+ */
+val BrandTeal = Color(0xFF00A896)
+val BrandTealDeep = Color(0xFF00695C)
+val BrandTealContainer = Color(0xFFD7F2EE)
+val BrandAmber = Color(0xFFFFB703)
+val BrandAmberContainer = Color(0xFFFFF3D6)
+val PageBackground = Color(0xFFF4FAF9)
 
 private val LightColors = lightColorScheme(
-    primary = BrandRed,
+    primary = BrandTeal,
     onPrimary = Color.White,
-    primaryContainer = BrandContainer,
-    onPrimaryContainer = BrandRedDark,
-    // NetEase-like: neutral white containers & red selection tint
-    secondaryContainer = BrandContainer,
-    onSecondaryContainer = BrandRedDark,
-    surfaceContainer = Color.White,
-    surfaceContainerLow = Color.White,
-    surfaceContainerHigh = Color.White,
-    surfaceContainerHighest = Color.White,
-    secondary = Color(0xFF777777),
+    primaryContainer = BrandTealContainer,
+    onPrimaryContainer = BrandTealDeep,
+    secondary = Color(0xFF4A6360),
+    secondaryContainer = BrandAmberContainer,
+    onSecondaryContainer = Color(0xFF5B4300),
     background = PageBackground,
     surface = Color.White,
-    surfaceVariant = Color(0xFFF2F2F2),
-    onSurfaceVariant = Color(0xFF757575),
+    surfaceVariant = Color(0xFFE9F1EF),
+    onSurfaceVariant = Color(0xFF5F6362),
+    error = Color(0xFFB3261E),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFF8A80),
-    onPrimary = Color(0xFF690005),
-    primaryContainer = Color(0xFF93000A),
-    onPrimaryContainer = Color(0xFFFFDAD6),
+    primary = Color(0xFF4FD8C7),
+    onPrimary = Color(0xFF00382F),
+    primaryContainer = Color(0xFF005147),
+    onPrimaryContainer = Color(0xFFB2F0E8),
+    secondary = Color(0xFFB1CCC7),
+    secondaryContainer = Color(0xFF4A3B00),
+    onSecondaryContainer = Color(0xFFFFE9B0),
+    background = Color(0xFF0E1615),
+    surface = Color(0xFF121B1A),
+    surfaceVariant = Color(0xFF3F4947),
+    onSurfaceVariant = Color(0xFFBFCBC8),
+    error = Color(0xFFF2B8B5),
 )
 
 @Composable

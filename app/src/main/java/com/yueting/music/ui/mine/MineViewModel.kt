@@ -52,6 +52,10 @@ class MineViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun toggleFavorite(songId: Long) {
+        viewModelScope.launch { repo.toggleFavoriteSong(songId) }
+    }
+
     private val _downloadedCount = MutableStateFlow(0)
     val downloadedCount: StateFlow<Int> = _downloadedCount
 

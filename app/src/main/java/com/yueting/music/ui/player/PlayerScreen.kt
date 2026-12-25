@@ -1,4 +1,4 @@
-package com.yueting.music.ui.player
+﻿package com.yueting.music.ui.player
 
 import android.content.Context
 import android.media.AudioManager
@@ -25,6 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -68,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.yueting.music.data.MusicRepository
+import com.yueting.music.download.DownloadQueue
 import com.yueting.music.player.MusicController
 import com.yueting.music.player.PlayMode
 import com.yueting.music.player.PlaybackService
@@ -75,6 +79,7 @@ import com.yueting.music.player.PlaybackUiState
 import com.yueting.music.ui.components.EmptyState
 import com.yueting.music.ui.components.SongActionsSheet
 import com.yueting.music.ui.components.SongCover
+import com.yueting.music.ui.components.PlaylistPickerSheet
 import com.yueting.music.ui.components.coverPainter
 import com.yueting.music.util.LyricsProvider
 import com.yueting.music.util.formatDuration
@@ -106,14 +111,16 @@ fun PlayerScreen(
     var showLyrics by remember { mutableStateOf(false) }
     var showVolume by remember { mutableStateOf(false) }
     var sheetVisible by remember { mutableStateOf(false) }
+    var showPlaylistPicker by remember { mutableStateOf(false) }
     val uiScope = rememberCoroutineScope()
+    val repo = remember { MusicRepository.getInstance(context) }
 
     val controller = MusicController.controller
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF140A1E)),
+            .background(Color(0xFF04201D)),
     ) {
         // NetEase-style blurred cover backdrop
         val bgRes = song?.coverRes ?: coverRes
@@ -261,16 +268,6 @@ fun PlayerScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(
-                    onClick = { vm.toggleFavorite(current.id) },
-                ) {
-                    Icon(
-                        if (favoriteIds.contains(current.id)) Icons.Filled.Favorite
-                        else Icons.Filled.FavoriteBorder,
-                        contentDescription = "收藏",
-                        tint = if (favoriteIds.contains(current.id)) Color(0xFFFF5A5E) else Color.White,
-                    )
-                }
             }
 
             // progress
@@ -291,7 +288,7 @@ fun PlayerScreen(
                     },
                     colors = SliderDefaults.colors(
                         thumbColor = Color.White,
-                        activeTrackColor = MaterialThemeRed(),
+                        activeTrackColor = com.yueting.music.ui.theme.BrandAmber,
                         inactiveTrackColor = Color.White.copy(alpha = 0.25f),
                     ),
                 )
@@ -359,7 +356,7 @@ fun PlayerScreen(
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .background(MaterialThemeRed(), CircleShape)
+                        .background(com.yueting.music.ui.theme.BrandAmber, CircleShape)
                         .clickable {
                             val c = controller ?: run {
                                 MusicController.connect(context)
@@ -384,9 +381,53 @@ fun PlayerScreen(
                         modifier = Modifier.size(34.dp),
                     )
                 }
+            }
+
+            // 直接操作栏：高频操作一键直达（收藏/下载/加入歌单/歌词）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                val isFav = favoriteIds.contains(current.id)
+                val isDl = downloadedIds.contains(current.id)
+                ActionIcon(
+                    icon = if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    label = if (isFav) "已收藏" else "收藏",
+                    active = isFav,
+                    onClick = { vm.toggleFavorite(current.id) },
+                )
+                ActionIcon(
+                    icon = if (isDl) Icons.Filled.CheckCircle else Icons.Filled.Download,
+                    label = if (isDl) "已下载" else "下载",
+                    active = isDl,
+                    onClick = {
+                        if (isDl) uiScope.launch { repo.deleteDownload(current.id) }
+                        else DownloadQueue.start(context, current)
+                    },
+                )
+                ActionIcon(
+                    icon = Icons.Filled.QueueMusic,
+                    label = "加入歌单",
+                    onClick = { showPlaylistPicker = true },
+                )
+                ActionIcon(
+                    icon = Icons.Filled.Description,
+                    label = if (showLyrics) "收起歌词" else "歌词",
+                    active = showLyrics,
+                    onClick = { showLyrics = !showLyrics },
+                )
                 IconButton(onClick = { sheetVisible = true }) {
-                    Text("⋮", color = Color.White, fontSize = 20.sp)
+                    Text("⋮", color = Color.White, fontSize = 18.sp)
                 }
+            }
+            if (showPlaylistPicker) {
+                PlaylistPickerSheet(
+                    songId = current.id,
+                    onDismiss = { showPlaylistPicker = false },
+                )
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -396,9 +437,6 @@ fun PlayerScreen(
         SongActionsSheet(song = song!!, onDismiss = { sheetVisible = false })
     }
 }
-
-@Composable
-private fun MaterialThemeRed(): Color = Color(0xFFEC413D)
 
 /** Rotating vinyl record shown behind the album cover while playing. */
 @Composable
@@ -425,8 +463,8 @@ private fun VinylDisc(isPlaying: Boolean, modifier: Modifier = Modifier) {
                     style = Stroke(width = 1.5.dp.toPx()),
                 )
             }
-            // label
-            drawCircle(Color(0xFFEC413D), r * 0.34f)
+            // label（品牌琥珀色）
+            drawCircle(com.yueting.music.ui.theme.BrandAmber, r * 0.34f)
             // spindle hole
             drawCircle(Color.White, r * 0.05f)
         }
@@ -519,6 +557,35 @@ private fun VolumeSlider(context: Context, modifier: Modifier = Modifier) {
         Text(
             "${(volume / max * 100).toInt()}",
             color = Color.White.copy(alpha = 0.6f),
+            fontSize = 11.sp,
+        )
+    }
+}
+
+/** 播放页直接操作栏的图标+文字按钮。 */
+@Composable
+private fun ActionIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    active: Boolean = false,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (active) com.yueting.music.ui.theme.BrandAmber else Color.White,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label,
+            color = Color.White.copy(alpha = 0.8f),
             fontSize = 11.sp,
         )
     }

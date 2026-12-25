@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,8 +29,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
         val daily: List<Song> get() = Recommendations.dailyPicks(songs, 6)
 
-        fun personalizedWith(disliked: Set<Long>): List<Song> =
-            Recommendations.personalized(songs, favorites, historyIds.toSet(), 8, disliked = disliked)
+        fun personalizedWith(
+            disliked: Set<Long>,
+            searchBoost: Set<String> = emptySet(),
+        ): List<Song> = Recommendations.personalized(
+            songs, favorites, historyIds.toSet(), 8,
+            disliked = disliked, searchBoost = searchBoost,
+        )
 
         val recent: List<Song>
             get() {
@@ -71,8 +77,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     val playlists: StateFlow<List<com.yueting.music.data.PlaylistDao.PlaylistSummary>> =
         repo.playlistSummaries.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** 新歌上架（id 倒序前 6），用于首页「发现」聚合区。 */
+    val newest: StateFlow<List<Song>> = repo.allSongs
+        .map { list -> list.sortedByDescending { it.id }.take(6) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val dislikedIds: StateFlow<Set<Long>> = repo.dislikedIds
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** 近期搜索词：回灌个性化推荐，形成发现闭环。 */
+    val searchKeywords: StateFlow<List<String>> = repo.searchHistory
+        .map { rows -> rows.map { it.keyword } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _personalizationOff = MutableStateFlow(false)
     val personalizationOff: StateFlow<Boolean> = _personalizationOff

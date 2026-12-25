@@ -1,4 +1,4 @@
-# 悦听音乐（YueTing Music）
+﻿# 悦听音乐（YueTing Music）
 
 > Android 音乐播放应用 · Kotlin + Jetpack Compose (Material 3) + Room + Media3/ExoPlayer · MVVM
 > 已按《移动端音乐APP开发文档》V1.0（2026-12-25）完成对齐与补充修改，当前版本 **v1.3.0**。
@@ -40,6 +40,7 @@
 
 | 版本 | 变更 |
 |---|---|
+| v1.4.0 | 体验优化五件套：首页四级内容层级；播放页直接操作栏；我的页 Tab 枢纽统一内容管理；搜索-推荐联动闭环（相关推荐/收藏曲风词/搜索信号回灌）；独立品牌视觉（Aurora Teal+Amber、波形母题、青黑播放页） |
 | v1.3.0 | 对齐开发文档 V1.0：数据模型对齐（Favorite 独立实体、Track 扩展字段、CacheEntry 字段、SearchHistory/Preference/UploadTask/Feedback/PlaybackState 表、Room v1→v2 迁移）；播放状态机与 E_* 错误码；续播恢复；歌词偏移；缓存容量/LRU/清理；上传任务；推荐反馈与个性化开关；P01/P03/P06/P10/P12 页面补齐；搜索歌词维度与历史单条删除；歌单排序与批量操作；主题三态 |
 | v1.2.0 | 网易云风格视觉重构：红色品牌规范、黑胶播放页、迷你条进度线、宽播放钮+圆图标操作行、卡片与封面重做 |
 | v1.1.0 | 四模块基础功能：播放与发现、歌单管理、搜索与推荐、收藏与离线 |

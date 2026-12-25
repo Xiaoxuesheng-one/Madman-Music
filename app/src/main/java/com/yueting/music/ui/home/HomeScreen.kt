@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -60,9 +64,13 @@ fun HomeScreen(navController: NavHostController, vm: HomeViewModel = viewModel()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val dislikedIds by vm.dislikedIds.collectAsStateWithLifecycle()
     val personalizationOff by vm.personalizationOff.collectAsStateWithLifecycle()
+    val searchKeywords by vm.searchKeywords.collectAsStateWithLifecycle()
+    val newest by vm.newest.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var discoverTab by remember { mutableIntStateOf(0) }
     val personalized =
-        if (personalizationOff) emptyList() else state.personalizedWith(dislikedIds)
+        if (personalizationOff) emptyList()
+        else state.personalizedWith(dislikedIds, searchKeywords.toSet())
 
     fun playFrom(list: List<Song>, index: Int) = PlaybackStarter.play(context, list, index)
 
@@ -131,41 +139,50 @@ fun HomeScreen(navController: NavHostController, vm: HomeViewModel = viewModel()
             }
 
             // ---- 热门歌单 ----
-            if (playlists.isNotEmpty()) {
-                item { SectionHeader("热门歌单") }
-                item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            // ---- 发现（歌单 / 榜单 / 新歌 聚合，Tab 切换单行展示，降低首页层级噪音） ----
+            item { SectionHeader("发现") }
+            item {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(playlists) { pl ->
-                            PlaylistCard(
-                                coverRes = pl.coverRes,
-                                title = pl.name,
-                                subtitle = "${pl.songCount} 首",
-                                onClick = { navController.navigate(Routes.playlistDetail(pl.id)) },
+                        listOf("歌单", "榜单", "新歌").forEachIndexed { i, label ->
+                            FilterChip(
+                                selected = discoverTab == i,
+                                onClick = { discoverTab = i },
+                                label = { Text(label) },
                             )
                         }
                     }
-                }
-            }
-
-            // ---- 榜单 ----
-            if (charts.isNotEmpty()) {
-                item { SectionHeader("榜单") }
-                item {
+                    Spacer(Modifier.height(10.dp))
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(charts) { pl ->
-                            ChartCard(
-                                rank = charts.indexOf(pl) + 1,
-                                coverRes = pl.coverRes,
-                                title = pl.name,
-                                subtitle = pl.description,
-                                onClick = { navController.navigate(Routes.playlistDetail(pl.id)) },
-                            )
+                        when (discoverTab) {
+                            0 -> items(playlists, key = { "p-${it.id}" }) { pl ->
+                                PlaylistCard(
+                                    coverRes = pl.coverRes,
+                                    title = pl.name,
+                                    subtitle = "${pl.songCount} 首",
+                                    onClick = { navController.navigate(Routes.playlistDetail(pl.id)) },
+                                )
+                            }
+                            1 -> items(charts, key = { "c-${it.id}" }) { pl ->
+                                ChartCard(
+                                    rank = charts.indexOf(pl) + 1,
+                                    coverRes = pl.coverRes,
+                                    title = pl.name,
+                                    subtitle = pl.description,
+                                    onClick = { navController.navigate(Routes.playlistDetail(pl.id)) },
+                                )
+                            }
+                            else -> items(newest, key = { "n-${it.id}" }) { song ->
+                                SongCard(song = song, onClick = { gatedPlay(newest, song) })
+                            }
                         }
                     }
                 }

@@ -8,6 +8,7 @@ import com.yueting.music.data.Song
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +56,18 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     val favoriteIds: StateFlow<Set<Long>> = repo.favoriteIds
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** 搜索结果底部「猜你喜欢」：与首条结果同曲风/歌手的相关曲目。 */
+    val related: StateFlow<List<Song>> = combine(results, repo.allSongs) { res, all ->
+        val top = res.songs.firstOrNull() ?: return@combine emptyList()
+        all.filter { it.id != top.id && (it.genre == top.genre || it.artist == top.artist) }
+            .take(6)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** 收藏曲风快捷词（搜索首页「根据收藏」）。 */
+    val favoriteGenres: StateFlow<List<String>> = repo.favoriteSongs
+        .map { list -> list.map { it.genre }.distinct().take(4) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun toggleFavorite(song: Song) {
         viewModelScope.launch { repo.toggleFavoriteSong(song.id) }

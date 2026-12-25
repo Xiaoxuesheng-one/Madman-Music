@@ -14,6 +14,7 @@ object Recommendations {
         count: Int,
         seed: Long = System.nanoTime(),
         disliked: Set<Long> = emptySet(),
+        searchBoost: Set<String> = emptySet(),
     ): List<Song> {
         if (all.isEmpty()) return emptyList()
         val genreWeight = favorites.groupingBy { it.genre }.eachCount()
@@ -24,6 +25,16 @@ object Recommendations {
                 (genreWeight[song.genre] ?: 0) * 2f +
                 (artistWeight[song.artist] ?: 0) * 1.5f
             if (historyIds.contains(song.id)) score *= 0.25f
+            // 搜索信号回灌：近期搜索词命中的曲目加权，形成发现闭环
+            if (searchBoost.isNotEmpty() &&
+                searchBoost.any { kw ->
+                    kw.isNotEmpty() &&
+                        (song.title.contains(kw, true) || song.artist.contains(kw, true) ||
+                            song.album.contains(kw, true) || song.genre.contains(kw, true))
+                }
+            ) {
+                score += 1.5f
+            }
             song to score
         }
             .filterNotNull()

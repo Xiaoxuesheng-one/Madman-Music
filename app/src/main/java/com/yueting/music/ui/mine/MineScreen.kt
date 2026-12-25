@@ -11,16 +11,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,26 +42,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.yueting.music.Routes
+import com.yueting.music.data.Playlist
+import com.yueting.music.data.PlaylistDao
 import com.yueting.music.player.PlaybackStarter
+import com.yueting.music.ui.components.ConfirmDialog
 import com.yueting.music.ui.components.EmptyState
-import com.yueting.music.ui.components.SectionHeader
+import com.yueting.music.ui.components.PlaylistEditSheet
 import com.yueting.music.ui.components.SongCover
 import com.yueting.music.ui.components.SongList
-import java.util.Locale
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import com.yueting.music.ui.components.ConfirmDialog
-import com.yueting.music.ui.components.PlaylistEditSheet
-import kotlin.math.pow
+import com.yueting.music.ui.downloads.OfflineManageContent
 
+
+/**
+ * P09 个人中心：Tab 枢纽统一内容管理入口
+ * （我的收藏 / 我的歌单 / 离线与上传），消除收藏、歌单、下载的功能交叉。
+ */
 @Composable
 fun MineScreen(
     navController: NavHostController,
@@ -59,14 +65,13 @@ fun MineScreen(
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val favoritedPlaylists by vm.favoritedPlaylists.collectAsStateWithLifecycle()
     val downloadedIds by vm.downloadedIds.collectAsStateWithLifecycle()
-    val downloadedCount by vm.downloadedCount.collectAsStateWithLifecycle()
-    val storageBytes by vm.storageBytes.collectAsStateWithLifecycle()
     val userPlaylists by vm.userPlaylists.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var tab by remember { mutableIntStateOf(0) }
     var creatingPlaylist by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<com.yueting.music.data.PlaylistDao.PlaylistSummary?>(null) }
-    var deleting by remember { mutableStateOf<com.yueting.music.data.PlaylistDao.PlaylistSummary?>(null) }
-    var menuFor by remember { mutableStateOf<com.yueting.music.data.PlaylistDao.PlaylistSummary?>(null) }
+    var editing by remember { mutableStateOf<PlaylistDao.PlaylistSummary?>(null) }
+    var deleting by remember { mutableStateOf<PlaylistDao.PlaylistSummary?>(null) }
+    var menuFor by remember { mutableStateOf<PlaylistDao.PlaylistSummary?>(null) }
 
     Column(Modifier.fillMaxWidth()) {
         Text(
@@ -81,178 +86,149 @@ fun MineScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             EntryCard(
-                icon = { Icon(Icons.Filled.Download, null, tint = MaterialTheme.colorScheme.primary) },
-                title = "离线下载",
-                subtitle = "已下载 $downloadedCount 首 · 占用 ${formatSize(storageBytes)}",
-                onClick = { navController.navigate(Routes.DOWNLOADS) },
-            )
-
-            EntryCard(
                 icon = { Icon(Icons.Filled.Settings, null, tint = MaterialTheme.colorScheme.primary) },
                 title = "设置",
                 subtitle = "主题 / 音质 / 缓存管理 / 隐私与关于",
                 onClick = { navController.navigate(Routes.SETTINGS) },
             )
+        }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.Favorite,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("我喜欢的音乐", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(
-                                "${favorites.size} 首",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (favorites.isNotEmpty()) {
-                        HorizontalDivider()
-                        SongList(
-                            songs = favorites,
-                            downloadedIds = downloadedIds,
-                            onPlay = { song, index ->
-                                PlaybackStarter.play(context, favorites, index)
-                            },
-                        )
-                    }
-                }
+        TabRow(selectedTabIndex = tab) {
+            Tab(selected = tab == 0, onClick = { tab = 0 }) {
+                Text("我的收藏", modifier = Modifier.padding(vertical = 12.dp))
             }
-
-            // 我的歌单（P08）：创建 / 编辑 / 删除 / 进入
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "我的歌单",
-                            modifier = Modifier.weight(1f),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                        )
-                        TextButton(onClick = { creatingPlaylist = true }) {
-                            Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
-                            Text("新建")
-                        }
-                    }
-                    HorizontalDivider()
-                    if (userPlaylists.isEmpty()) {
-                        Text(
-                            "还没有歌单，点击右上角新建",
-                            modifier = Modifier.padding(16.dp),
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    userPlaylists.forEachIndexed { i, pl ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { navController.navigate(Routes.playlistDetail(pl.id)) }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SongCover(pl.coverRes, 44)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(pl.name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                Text(
-                                    "${pl.songCount} 首",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Box {
-                                IconButton(onClick = { menuFor = pl }) {
-                                    Text("⋮", fontSize = 16.sp)
-                                }
-                                DropdownMenu(
-                                    expanded = menuFor?.id == pl.id,
-                                    onDismissRequest = { menuFor = null },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("编辑") },
-                                        onClick = {
-                                            menuFor = null
-                                            editing = pl
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("删除") },
-                                        onClick = {
-                                            menuFor = null
-                                            deleting = pl
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        if (i < userPlaylists.size - 1) HorizontalDivider()
-                    }
-                }
+            Tab(selected = tab == 1, onClick = { tab = 1 }) {
+                Text("我的歌单", modifier = Modifier.padding(vertical = 12.dp))
             }
+            Tab(selected = tab == 2, onClick = { tab = 2 }) {
+                Text("离线与上传", modifier = Modifier.padding(vertical = 12.dp))
+            }
+        }
 
-            if (favoritedPlaylists.isNotEmpty()) {
-                SectionHeader("收藏的歌单", modifier = Modifier.padding(0.dp))
+        when (tab) {
+            // ---- 我的收藏 ----
+            0 -> Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                 ) {
                     Column {
-                        favoritedPlaylists.forEachIndexed { i, pl ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { navController.navigate(Routes.playlistDetail(pl.id)) }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                SongCover(pl.coverRes, 44)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(pl.name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        "${pl.songCount} 首",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.outline,
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Filled.Favorite,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("我喜欢的音乐", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(
+                                    "${favorites.size} 首",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (i < favoritedPlaylists.size - 1) HorizontalDivider()
+                        }
+                        if (favorites.isNotEmpty()) {
+                            HorizontalDivider()
+                            SongList(
+                                songs = favorites,
+                                downloadedIds = downloadedIds,
+                                onPlay = { song, index ->
+                                    PlaybackStarter.play(context, favorites, index)
+                                },
+                                showFavorite = true,
+                                onToggleFavorite = { s -> vm.toggleFavorite(s.id) },
+                            )
+                        } else {
+                            EmptyState(text = "还没有收藏内容，去首页发现喜欢的音乐吧")
                         }
                     }
                 }
             }
 
-            if (favorites.isEmpty() && favoritedPlaylists.isEmpty() && downloadedCount == 0) {
-                EmptyState(text = "还没有收藏内容，去首页发现喜欢的音乐吧")
+            // ---- 我的歌单（含收藏的歌单） ----
+            1 -> Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "我创建的歌单",
+                                modifier = Modifier.weight(1f),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            )
+                            TextButton(onClick = { creatingPlaylist = true }) {
+                                Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
+                                Text("新建")
+                            }
+                        }
+                        HorizontalDivider()
+                        if (userPlaylists.isEmpty()) {
+                            Text(
+                                "还没有歌单，点击右上角新建",
+                                modifier = Modifier.padding(16.dp),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        userPlaylists.forEachIndexed { i, pl ->
+                            PlaylistRow(
+                                pl = pl,
+                                onOpen = { navController.navigate(Routes.playlistDetail(pl.id)) },
+                                onMenu = { menuFor = pl },
+                            )
+                            if (i < userPlaylists.size - 1) HorizontalDivider()
+                        }
+                    }
+                }
+
+                if (favoritedPlaylists.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    ) {
+                        Column {
+                            Text(
+                                "收藏的歌单",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            )
+                            HorizontalDivider()
+                            favoritedPlaylists.forEachIndexed { i, pl ->
+                                PlaylistRow(
+                                    pl = pl,
+                                    onOpen = { navController.navigate(Routes.playlistDetail(pl.id)) },
+                                    onMenu = { menuFor = pl },
+                                )
+                                if (i < favoritedPlaylists.size - 1) HorizontalDivider()
+                            }
+                        }
+                    }
+                }
             }
+
+            // ---- 离线与上传（复用统一内容管理组件） ----
+            2 -> OfflineManageContent()
         }
         Spacer(Modifier.padding(16.dp))
     }
@@ -268,7 +244,7 @@ fun MineScreen(
     }
     editing?.let { pl ->
         PlaylistEditSheet(
-            playlist = com.yueting.music.data.Playlist(
+            playlist = Playlist(
                 id = pl.id, name = pl.name, description = pl.description,
                 coverRes = pl.coverRes, isFavorited = pl.isFavorited,
             ),
@@ -289,6 +265,58 @@ fun MineScreen(
             },
             onDismiss = { deleting = null },
         )
+    }
+
+    // 歌单行菜单（编辑/删除）全局挂载
+    menuFor?.let { pl ->
+        DropdownMenu(
+            expanded = true,
+            onDismissRequest = { menuFor = null },
+        ) {
+            DropdownMenuItem(
+                text = { Text("编辑") },
+                onClick = {
+                    menuFor = null
+                    editing = pl
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("删除") },
+                onClick = {
+                    menuFor = null
+                    deleting = pl
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaylistRow(
+    pl: PlaylistDao.PlaylistSummary,
+    onOpen: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SongCover(pl.coverRes, 44)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(pl.name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "${pl.songCount} 首",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onMenu) {
+            Text("⋮", fontSize = 16.sp)
+        }
     }
 }
 
@@ -330,9 +358,4 @@ private fun EntryCard(
     }
 }
 
-private fun formatSize(bytes: Long): String = when {
-    bytes >= 1L shl 30 -> String.format(Locale.CHINA, "%.2f GB", bytes.toDouble() / (1024.0.pow(3)))
-    bytes >= 1L shl 20 -> String.format(Locale.CHINA, "%.1f MB", bytes.toDouble() / (1024.0.pow(2)))
-    bytes >= 1024 -> String.format(Locale.CHINA, "%.0f KB", bytes.toDouble() / 1024.0)
-    else -> "$bytes B"
-}
+

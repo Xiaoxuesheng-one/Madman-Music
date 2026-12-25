@@ -59,14 +59,6 @@ fun DownloadsScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var showQualityPicker by remember { mutableStateOf(false) }
-    val uploadTasks by vm.uploadTasks.collectAsStateWithLifecycle()
-    val uploadLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) vm.startUpload(context, uri)
-    }
-
     Column(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -91,7 +83,24 @@ fun DownloadsScreen(
                 }
             }
         }
+    }
+    OfflineManageContent(vm)
+}
 
+/** 离线缓存与上传管理内容（P12 页与「我的」枢纽复用，统一内容管理入口）。 */
+@Composable
+fun OfflineManageContent(vm: DownloadsViewModel = viewModel()) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var showQualityPicker by remember { mutableStateOf(false) }
+    val uploadTasks by vm.uploadTasks.collectAsStateWithLifecycle()
+    val uploadLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) vm.startUpload(context, uri)
+    }
+
+    Column(Modifier.fillMaxWidth()) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
