@@ -1,0 +1,27 @@
+# ===== 构建产物 =====
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 本地配置与签名材料（不入库）
+local.properties
+*.keystore
+*.jks
+keystore.properties
+
+# 安装包产物
+*.apk
+*.aab
+
+# ===== IDE / 系统 =====
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 日志与缓存
+*.log
+.kotlin/
