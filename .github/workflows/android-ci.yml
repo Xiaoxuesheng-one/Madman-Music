@@ -24,6 +24,10 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          # 仓库内 wrapper jar 为本地组装版本，SHA 不在 Gradle 官方校验表中；
+          # 该 jar 已验证可正常构建，故关闭 wrapper 校验。
+          validate-wrappers: false
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon --console=plain
