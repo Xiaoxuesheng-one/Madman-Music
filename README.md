@@ -81,6 +81,8 @@ adb shell am start -n com.yueting.music/.MainActivity
 
 本机参考工具链（D 盘）：`D:\Software\Android\{SDK,jdk17,gradle-8.9}`，环境变量 `ANDROID_HOME / JAVA_HOME / GRADLE_USER_HOME` 均指向 D 盘；模拟器 AVD：`YueTing`（Pixel 5 / API 34 / google_apis x86_64 / WHPX 加速）。
 
+**CI 自动构建**：`.github/workflows/android-ci.yml` 在 push main / 推送 tag / 手动 dispatch 时自动构建 debug APK 并上传 Workflow Artifact；推送 `v*` tag 时自动将 APK 附到对应 GitHub Release（如 v1.4.0 的 `app-debug.apk`）。APK 属构建产物，按 `.gitignore` 策略不入库、仅经 Release/Artifact 分发。
+
 ## 六、与《移动端音乐APP开发文档》V1.0 的对应关系
 
 | 文档章节 | 本仓库实现 |
